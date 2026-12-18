@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import android.util.Log
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,77 +102,91 @@ fun NinjaRun() {
     // 게임 진행 반복
     LaunchedEffect(started, paused, finished) {
         if (started && !paused && !finished) {
-            // 시작·재개 시 시간 기준을 새로 잡는다.
-            var previousTime = System.nanoTime()
+            Log.d(
+                "GameLoop",
+                "시작: 시간=$elapsed, 점수=$score, 장애물X=$obstacleX"
+            )
 
-            while (started && !paused && !finished) {
-                delay(16L)
+            try {
+                var previousTime = System.nanoTime()
 
-                val currentTime = System.nanoTime()
+                while (started && !paused && !finished) {
+                    delay(16L)
 
-                // 이전 반복 이후 지난 시간(초)
-                // 긴 지연이 발생해도 한 번에 너무 멀리 이동하지 않도록 제한
-                val deltaTime = (
-                        (currentTime - previousTime) / 1_000_000_000f
-                        ).coerceIn(0f, 0.05f)
+                    val currentTime = System.nanoTime()
 
-                previousTime = currentTime
+                    val deltaTime = (
+                            (currentTime - previousTime) / 1_000_000_000f
+                            ).coerceIn(0f, 0.05f)
 
-                // 1. 시간과 생존 점수
-                elapsed = (elapsed + deltaTime).coerceAtMost(60f)
-                score = elapsed.toInt() * 10
+                    previousTime = currentTime
 
-                // 2. 점프 이동
-                if (jumping) {
-                    velocityY += 2600f * deltaTime
-                    playerY += velocityY * deltaTime
+                    // 시간과 점수
+                    elapsed = (elapsed + deltaTime).coerceAtMost(60f)
+                    score = elapsed.toInt() * 10
 
-                    // 바닥에 도착하면 착지
-                    if (playerY + playerHeight >= groundY) {
-                        playerY = groundY - playerHeight
-                        velocityY = 0f
-                        jumping = false
+                    // 점프
+                    if (jumping) {
+                        velocityY += 2600f * deltaTime
+                        playerY += velocityY * deltaTime
+
+                        if (playerY + playerHeight >= groundY) {
+                            playerY = groundY - playerHeight
+                            velocityY = 0f
+                            jumping = false
+                        }
+                    }
+
+                    // 장애물 속도
+                    val obstacleSpeed = when {
+                        elapsed >= 40f -> 600f
+                        elapsed >= 20f -> 500f
+                        else -> 400f
+                    }
+
+                    // 장애물 이동
+                    obstacleX -= obstacleSpeed * deltaTime
+
+                    if (obstacleX + obstacleWidth < 0f) {
+                        obstacleX = worldWidth + 250f
+                    }
+
+                    // 무적 시간
+                    invincibleTime = (
+                            invincibleTime - deltaTime
+                            ).coerceAtLeast(0f)
+
+                    // 충돌 판정
+                    val obstacleY = groundY - obstacleHeight
+
+                    val hit =
+                        playerX < obstacleX + obstacleWidth &&
+                                playerX + playerWidth > obstacleX &&
+                                playerY < obstacleY + obstacleHeight &&
+                                playerY + playerHeight > obstacleY
+
+                    if (hit && invincibleTime <= 0f) {
+                        hp -= 1
+                        invincibleTime = 1f
+                    }
+
+                    // 게임 종료
+                    if (hp <= 0 || elapsed >= 60f) {
+                        finished = true
                     }
                 }
-
-                // 3. 시간에 따른 장애물 속도
-                val obstacleSpeed = when {
-                    elapsed >= 40f -> 600f
-                    elapsed >= 20f -> 500f
-                    else -> 400f
+            } finally {
+                val reason = when {
+                    finished -> "게임 종료"
+                    paused -> "일시정지"
+                    else -> "화면 구성에서 제거되거나 기타 종료"
                 }
 
-                // 4. 장애물 이동
-                obstacleX -= obstacleSpeed * deltaTime
-
-                // 화면 밖으로 나가면 오른쪽에서 다시 등장
-                if (obstacleX + obstacleWidth < 0f) {
-                    obstacleX = worldWidth + 250f
-                }
-
-                // 5. 무적 시간 감소
-                invincibleTime = (
-                        invincibleTime - deltaTime
-                        ).coerceAtLeast(0f)
-
-                // 6. 사각형 충돌 판정
-                val obstacleY = groundY - obstacleHeight
-
-                val hit =
-                    playerX < obstacleX + obstacleWidth &&
-                            playerX + playerWidth > obstacleX &&
-                            playerY < obstacleY + obstacleHeight &&
-                            playerY + playerHeight > obstacleY
-
-                if (hit && invincibleTime <= 0f) {
-                    hp -= 1
-                    invincibleTime = 1f
-                }
-
-                // 7. 게임 종료
-                if (hp <= 0 || elapsed >= 60f) {
-                    finished = true
-                }
+                Log.d(
+                    "GameLoop",
+                    "종료: 이유=$reason, 시간=$elapsed, " +
+                            "점수=$score, 장애물X=$obstacleX"
+                )
             }
         }
     }
