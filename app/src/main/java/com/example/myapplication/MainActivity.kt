@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
                 Surface(
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    NinjaGame()
+                    NinjaRun()
                 }
             }
         }
@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun NinjaGame() {
+fun NinjaRun() {
     // 게임 내부에서 사용할 기준 좌표 크기
     val worldWidth = 1000f
     val worldHeight = 1200f
